@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CatalogX — E-commerce Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;500;600;700&family=Bricolage+Grotesque:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+  :root {
+    --bg: #09090e;
+    --surface: #111118;
+    --surface2: #18181f;
+    --surface3: #1e1e28;
+    --border: #2c2c3a;
+    --text: #ededf5;
+    --muted: #5a5a72;
+    --a1: #ff6b35;   /* orange */
+    --a2: #7c6aff;   /* violet */
+    --a3: #0af5a0;   /* mint */
+    --a4: #f5a00a;   /* gold */
+    --a5: #e040fb;   /* purple */
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Bricolage Grotesque', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* Animated gradient bg */
+  .bg-glow {
+    position: fixed; pointer-events: none; z-index:0;
+    width: 700px; height: 700px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,107,53,0.07) 0%, transparent 65%);
+    top: -200px; right: -100px;
+    animation: bgDrift 20s ease-in-out infinite alternate;
+  }
+  .bg-glow2 {
+    position: fixed; pointer-events: none; z-index:0;
+    width: 500px; height: 500px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(124,106,255,0.07) 0%, transparent 65%);
+    bottom: -100px; left: -50px;
+    animation: bgDrift 14s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes bgDrift {
+    from { transform: translate(0,0); }
+    to   { transform: translate(60px, 80px); }
+  }
+
+  /* Top bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(9,9,14,0.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    display: flex; align-items: stretch; gap: 0;
+    height: 60px;
+  }
+  .tb-brand { display: flex; align-items: center; gap: 12px; padding-right: 32px; border-right: 1px solid var(--border); }
+  .tb-logo {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--a1), var(--a2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 13px; color: #fff;
+  }
+  .tb-name { font-weight: 800; font-size: 1rem; letter-spacing: -0.02em; }
+  .tb-sub  { font-size: 0.68rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .tb-nav  { display: flex; align-items: stretch; padding-left: 24px; gap: 4px; }
+  .tb-tab  {
+    display: flex; align-items: center; padding: 0 16px;
+    font-size: 0.82rem; font-weight: 600; color: var(--muted);
+    border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.15s;
+  }
+  .tb-tab.active { color: var(--a1); border-bottom-color: var(--a1); }
+  .tb-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+  .btn {
+    padding: 8px 18px; border-radius: 8px; border: none;
+    font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 0.82rem;
+    cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .btn-orange { background: var(--a1); color: #fff; box-shadow: 0 0 16px rgba(255,107,53,0.3); }
+  .btn-orange:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-ghost { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .btn-del  { background: rgba(239,68,68,0.1); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+  .btn-del:hover { background: rgba(239,68,68,0.2); }
+  .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+
+  /* Layout */
+  .layout { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 340px; gap: 0; min-height: calc(100vh - 60px); }
+  .main-col { padding: 36px 40px; overflow-y: auto; border-right: 1px solid var(--border); }
+  .side-col  { padding: 28px 24px; overflow-y: auto; background: var(--surface); }
+
+  /* Section title */
+  .sec-title { font-size: 0.68rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 16px; }
+
+  /* Hero metrics */
+  .hero-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 32px; }
+  .hm-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+    animation: cardIn 0.4s ease both;
+  }
+  .hm-card:hover { border-color: var(--a1); transform: translateY(-2px); }
+  .hm-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--a1), var(--a2));
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .hm-card:hover::before { opacity: 1; }
+  @keyframes cardIn { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+  .hm-label { font-size: 0.68rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px; }
+  .hm-val   { font-size: 2rem; font-weight: 800; letter-spacing: -0.04em; }
+  .hm-sub   { font-size: 0.73rem; color: var(--muted); margin-top: 4px; }
+  .hm-card:nth-child(1) .hm-val { color: var(--a1); }
+  .hm-card:nth-child(2) .hm-val { color: var(--a3); }
+  .hm-card:nth-child(3) .hm-val { color: var(--a4); }
+  .hm-card:nth-child(4) .hm-val { color: var(--a2); }
+
+  /* Charts row */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .chart-card h3 { font-size: 0.88rem; font-weight: 700; margin-bottom: 16px; }
+  .chart-card canvas { max-height: 180px; }
+
+  /* Controls */
+  .controls { display: flex; gap: 10px; margin-bottom: 18px; }
+  .search {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 14px;
+    color: var(--text);
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search::placeholder { color: var(--muted); }
+  .search:focus { border-color: var(--a1); }
+  .sel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 0.82rem;
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* Products grid */
+  .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .product-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+    animation: cardIn 0.35s ease both;
+  }
+  .product-card:hover { border-color: var(--a1); transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+  .product-thumb {
+    height: 100px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.8rem;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  .product-info { padding: 16px; }
+  .product-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 6px; }
+  .product-price { font-family: 'DM Mono', monospace; font-size: 1rem; font-weight: 500; color: var(--a3); margin-bottom: 10px; }
+  .product-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .badge {
+    padding: 3px 8px; border-radius: 20px;
+    font-size: 0.68rem; font-weight: 700;
+    background: rgba(124,106,255,0.12); color: var(--a2);
+    border: 1px solid rgba(124,106,255,0.2);
+  }
+  .badge.orange { background: rgba(255,107,53,0.1); color: var(--a1); border-color: rgba(255,107,53,0.2); }
+  .badge.green  { background: rgba(10,245,160,0.1); color: var(--a3); border-color: rgba(10,245,160,0.2); }
+  .badge.gold   { background: rgba(245,160,10,0.1); color: var(--a4); border-color: rgba(245,160,10,0.2); }
+  .product-footer { display: flex; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--surface2); justify-content: flex-end; }
+
+  /* Variant bars */
+  .variant-list { display: flex; flex-direction: column; gap: 6px; }
+  .variant-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 0.8rem;
+  }
+  .variant-sku  { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted); }
+  .stock-bar-wrap { flex: 1; margin: 0 12px; height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+  .stock-bar { height: 100%; border-radius: 3px; background: var(--a3); transition: width 0.4s; }
+  .stock-bar.low { background: var(--a1); }
+
+  /* Side col: aggregations */
+  .agg-section { margin-bottom: 28px; }
+  .agg-title { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; }
+  .cat-rating-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+  }
+  .cat-rating-row:last-child { border-bottom: none; }
+  .cat-name { flex: 1; font-weight: 600; }
+  .stars { color: var(--a4); font-size: 0.75rem; }
+  .rating-num { font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--a3); font-weight: 500; }
+  .low-stock-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--a1);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+  }
+  .low-stock-item .ls-name { font-weight: 700; margin-bottom: 4px; }
+  .low-stock-item .ls-sku  { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted); }
+  .ls-badge { display: inline-block; background: rgba(255,107,53,0.15); color: var(--a1); padding: 2px 7px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; margin-left: 6px; }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(10px);
+    z-index: 200; display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px;
+    width: 520px; max-width: 96vw;
+    max-height: 90vh; overflow-y: auto;
+    transform: scale(0.95) translateY(12px);
+    transition: transform 0.2s;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.7);
+  }
+  .overlay.open .modal { transform: scale(1) translateY(0); }
+  .modal h3 { font-size: 1.2rem; font-weight: 800; margin-bottom: 22px; }
+  .modal h3 span { color: var(--a1); }
+  .fg { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+  .fg label { font-size: 0.68rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+  .fi {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 12px; color: var(--text); font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 0.88rem; outline: none; transition: border-color 0.2s; width: 100%;
+  }
+  .fi:focus { border-color: var(--a1); }
+  .fg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ma { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+  /* Toast */
+  .toasts { position: fixed; bottom: 24px; right: 24px; z-index: 300; display: flex; flex-direction: column; gap: 6px; }
+  .toast {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; font-size: 0.82rem; font-weight: 600;
+    display: flex; align-items: center; gap: 8px;
+    animation: toastIn 0.3s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .toast.ok  { border-left: 3px solid var(--a3); }
+  .toast.err { border-left: 3px solid #f87171; }
+  @keyframes toastIn { from { transform: translateX(80px); opacity:0; } to { transform:none; opacity:1; } }
+
+  .empty-products { grid-column:1/-1; text-align:center; padding:60px; color:var(--muted); }
+  .empty-products .bi { font-size:2.5rem; margin-bottom:12px; opacity:0.4; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius:3px; }
+
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+    .side-col { display: none; }
+    .hero-metrics { grid-template-columns: repeat(2,1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="bg-glow2"></div>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="tb-brand">
+    <div class="tb-logo">C</div>
+    <div>
+      <div class="tb-name">CatalogX</div>
+      <div class="tb-sub">Experiment 2.1.3</div>
+    </div>
+  </div>
+  <nav class="tb-nav">
+    <div class="tb-tab active">Catalog</div>
+    <div class="tb-tab">Analytics</div>
+    <div class="tb-tab">Stock</div>
+    <div class="tb-tab">Reviews</div>
+  </nav>
+  <div class="tb-right">
+    <button class="btn btn-orange" onclick="openModal()">+ Add Product</button>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- Main Column -->
+  <div class="main-col">
+    <!-- Metrics -->
+    <div class="hero-metrics">
+      <div class="hm-card" style="animation-delay:0s">
+        <div class="hm-label">Total Products</div>
+        <div class="hm-val" id="m-total">—</div>
+        <div class="hm-sub">in catalog</div>
+      </div>
+      <div class="hm-card" style="animation-delay:0.07s">
+        <div class="hm-label">Total Stock</div>
+        <div class="hm-val" id="m-stock">—</div>
+        <div class="hm-sub">units available</div>
+      </div>
+      <div class="hm-card" style="animation-delay:0.14s">
+        <div class="hm-label">Avg Base Price</div>
+        <div class="hm-val" id="m-price">—</div>
+        <div class="hm-sub">across catalog</div>
+      </div>
+      <div class="hm-card" style="animation-delay:0.21s">
+        <div class="hm-label">Total Reviews</div>
+        <div class="hm-val" id="m-reviews">—</div>
+        <div class="hm-sub">submitted</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <h3>Products by Category</h3>
+        <canvas id="catChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Avg Rating by Category</h3>
+        <canvas id="ratingChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Controls + Grid -->
+    <div class="controls">
+      <input class="search" type="text" placeholder="🔍 Search products, tags…" id="searchInput" oninput="filterGrid()"/>
+      <select class="sel" id="catFilter" onchange="filterGrid()">
+        <option value="">All Categories</option>
+        <option>Electronics</option><option>Clothing</option>
+        <option>Appliances</option><option>Books</option><option>Other</option>
+      </select>
+    </div>
+
+    <div class="products-grid" id="grid">
+      <div class="empty-products"><div class="bi">🔄</div><p>Loading…</p></div>
+    </div>
+  </div>
+
+  <!-- Side Column -->
+  <div class="side-col">
+    <div class="agg-section">
+      <div class="agg-title">⚠ Low Stock Alert</div>
+      <div id="low-stock-list"><p style="color:var(--muted);font-size:0.8rem">Loading…</p></div>
+    </div>
+    <div class="agg-section">
+      <div class="agg-title">★ Category Ratings</div>
+      <div id="cat-ratings-list"><p style="color:var(--muted);font-size:0.8rem">Loading…</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modal-title">Add <span>Product</span></h3>
+    <div class="fg">
+      <label>Product Name *</label>
+      <input class="fi" id="f-name" placeholder="e.g. Wireless Keyboard"/>
+    </div>
+    <div class="fg2">
+      <div class="fg">
+        <label>Category *</label>
+        <select class="fi" id="f-cat">
+          <option>Electronics</option><option>Clothing</option>
+          <option>Appliances</option><option>Books</option><option>Other</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Base Price *</label>
+        <input class="fi" id="f-price" type="number" step="0.01" placeholder="49.99"/>
+      </div>
+    </div>
+    <div class="fg">
+      <label>Tags (comma separated)</label>
+      <input class="fi" id="f-tags" placeholder="e.g. wireless, mechanical"/>
+    </div>
+    <div style="margin-top:8px;margin-bottom:8px;font-size:0.78rem;color:var(--muted);font-family:'DM Mono',monospace;">VARIANT (optional)</div>
+    <div class="fg2">
+      <div class="fg"><label>SKU</label><input class="fi" id="v-sku" placeholder="WK-BLK-M"/></div>
+      <div class="fg"><label>Color</label><input class="fi" id="v-color" placeholder="Black"/></div>
+      <div class="fg"><label>Size</label><input class="fi" id="v-size" placeholder="one-size"/></div>
+      <div class="fg"><label>Variant Price</label><input class="fi" id="v-price" type="number" placeholder="49.99"/></div>
+      <div class="fg"><label>Stock Qty</label><input class="fi" id="v-stock" type="number" placeholder="10"/></div>
+    </div>
+    <div class="ma">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-orange" onclick="saveProduct()">Save Product</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const API = '/api/products';
+let allProducts = [];
+let editId = null;
+let catChart, ratingChart;
+
+const EMOJI = { Electronics:'🔌', Clothing:'👕', Appliances:'🏠', Books:'📚', Other:'📦' };
+
+async function load() {
+  try {
+    const [prods, lowStock, catRatings] = await Promise.all([
+      fetch(API).then(r=>r.json()),
+      fetch(API+'/agg/low-stock?threshold=5').then(r=>r.json()),
+      fetch(API+'/agg/category-ratings').then(r=>r.json()),
+    ]);
+    allProducts = prods;
+    updateMetrics(prods);
+    renderGrid(prods);
+    renderLowStock(lowStock.lowStockProducts || []);
+    renderCatRatings(catRatings.categoryRatings || []);
+    renderCharts(prods, catRatings.categoryRatings || []);
+  } catch(e) {
+    document.getElementById('grid').innerHTML = `<div class="empty-products"><div class="bi">❌</div><p>API unreachable</p></div>`;
+  }
+}
+
+function updateMetrics(p) {
+  document.getElementById('m-total').textContent   = p.length;
+  const totalStock = p.reduce((s,x)=>(x.variants||[]).reduce((a,v)=>a+v.stock,s), 0);
+  document.getElementById('m-stock').textContent   = totalStock;
+  const avgPrice = p.length ? '$'+(p.reduce((s,x)=>s+x.basePrice,0)/p.length).toFixed(2) : '$0';
+  document.getElementById('m-price').textContent   = avgPrice;
+  const totalReviews = p.reduce((s,x)=>s+(x.reviews||[]).length,0);
+  document.getElementById('m-reviews').textContent = totalReviews;
+}
+
+function renderGrid(products) {
+  const grid = document.getElementById('grid');
+  if (!products.length) {
+    grid.innerHTML = `<div class="empty-products"><div class="bi">🛒</div><p>No products yet</p></div>`;
+    return;
+  }
+  grid.innerHTML = products.map((p,i)=>{
+    const avgRating = p.reviews?.length ? (p.reviews.reduce((s,r)=>s+r.rating,0)/p.reviews.length).toFixed(1) : null;
+    const totalStk  = (p.variants||[]).reduce((s,v)=>s+v.stock,0);
+    return `<div class="product-card" style="animation-delay:${i*0.05}s">
+      <div class="product-thumb">${EMOJI[p.category]||'📦'}</div>
+      <div class="product-info">
+        <div class="product-name">${p.name}</div>
+        <div class="product-price">$${p.basePrice.toFixed(2)}</div>
+        <div class="product-tags">
+          <span class="badge orange">${p.category}</span>
+          ${avgRating ? `<span class="badge gold">★ ${avgRating}</span>` : ''}
+          <span class="badge ${totalStk===0?'':'green'}">${totalStk} in stock</span>
+        </div>
+        ${renderVariantBars(p.variants||[])}
+      </div>
+      <div class="product-footer">
+        <button class="btn btn-ghost btn-sm" onclick="editProduct('${p._id}')">✏ Edit</button>
+        <button class="btn btn-del btn-sm" onclick="delProduct('${p._id}')">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderVariantBars(variants) {
+  if (!variants.length) return '';
+  const max = Math.max(...variants.map(v=>v.stock), 1);
+  return `<div class="variant-list">${variants.slice(0,3).map(v=>`
+    <div class="variant-row">
+      <span class="variant-sku">${v.sku}</span>
+      <div class="stock-bar-wrap">
+        <div class="stock-bar ${v.stock<=5?'low':''}" style="width:${(v.stock/max*100)}%"></div>
+      </div>
+      <span style="font-size:0.72rem;font-family:'DM Mono',monospace;color:${v.stock<=5?'var(--a1)':'var(--muted)'}">${v.stock}</span>
+    </div>`).join('')}
+  </div>`;
+}
+
+function renderLowStock(items) {
+  const el = document.getElementById('low-stock-list');
+  if (!items.length) { el.innerHTML = `<p style="color:var(--a3);font-size:0.8rem">✅ All products well-stocked!</p>`; return; }
+  el.innerHTML = items.map(item=>`
+    <div class="low-stock-item">
+      <div class="ls-name">${item.name}</div>
+      ${(item.lowVariants||[]).map(v=>`
+        <div class="ls-sku">${v.sku} <span class="ls-badge">${v.stock} left</span></div>
+      `).join('')}
+    </div>`).join('');
+}
+
+function renderCatRatings(ratings) {
+  const el = document.getElementById('cat-ratings-list');
+  if (!ratings.length) { el.innerHTML = `<p style="color:var(--muted);font-size:0.8rem">No ratings yet</p>`; return; }
+  el.innerHTML = ratings.map(r=>{
+    const stars = r.avgCategoryRating ? '★'.repeat(Math.round(r.avgCategoryRating)) + '☆'.repeat(5-Math.round(r.avgCategoryRating)) : '—';
+    return `<div class="cat-rating-row">
+      <span class="cat-name">${r._id}</span>
+      <span class="stars">${r.avgCategoryRating ? stars : ''}</span>
+      <span class="rating-num">${r.avgCategoryRating ? r.avgCategoryRating.toFixed(2) : 'N/A'}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderCharts(products, catRatings) {
+  const catCount = {};
+  products.forEach(p => catCount[p.category] = (catCount[p.category]||0)+1);
+
+  const colors = ['#ff6b35','#7c6aff','#0af5a0','#f5a00a','#e040fb'];
+
+  if (catChart) catChart.destroy();
+  catChart = new Chart(document.getElementById('catChart'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(catCount),
+      datasets: [{ data: Object.values(catCount), backgroundColor: colors, borderWidth: 0 }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: '#ededf5', font: { family: 'Bricolage Grotesque', size: 11 } } } },
+      cutout: '65%',
+    }
+  });
+
+  if (ratingChart) ratingChart.destroy();
+  ratingChart = new Chart(document.getElementById('ratingChart'), {
+    type: 'bar',
+    data: {
+      labels: catRatings.map(r=>r._id),
+      datasets: [{
+        data: catRatings.map(r=>r.avgCategoryRating||0),
+        backgroundColor: colors,
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      scales: {
+        x: { ticks: { color:'#5a5a72', font:{ family:'DM Mono', size:10 } }, grid:{ color:'#2c2c3a' } },
+        y: { max: 5, ticks: { color:'#5a5a72', font:{ family:'DM Mono', size:10 } }, grid:{ color:'#2c2c3a' } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+function filterGrid() {
+  const q   = document.getElementById('searchInput').value.toLowerCase();
+  const cat = document.getElementById('catFilter').value;
+  const filtered = allProducts.filter(p => {
+    const mq  = p.name.toLowerCase().includes(q) || (p.tags||[]).some(t=>t.toLowerCase().includes(q));
+    const mc  = !cat || p.category === cat;
+    return mq && mc;
+  });
+  renderGrid(filtered);
+}
+
+function openModal(id) {
+  editId = id||null;
+  document.getElementById('modal-title').innerHTML = id?'Edit <span>Product</span>':'Add <span>Product</span>';
+  if (!id) {
+    ['f-name','f-price','f-tags','v-sku','v-color','v-size','v-price','v-stock'].forEach(i=>document.getElementById(i).value='');
+  }
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal() { document.getElementById('overlay').classList.remove('open'); editId=null; }
+
+async function editProduct(id) {
+  const p = allProducts.find(x=>x._id===id);
+  if (!p) return;
+  document.getElementById('f-name').value  = p.name;
+  document.getElementById('f-cat').value   = p.category;
+  document.getElementById('f-price').value = p.basePrice;
+  document.getElementById('f-tags').value  = (p.tags||[]).join(', ');
+  openModal(id);
+}
+
+async function saveProduct() {
+  const body = {
+    name:      document.getElementById('f-name').value.trim(),
+    category:  document.getElementById('f-cat').value,
+    basePrice: parseFloat(document.getElementById('f-price').value),
+    tags:      document.getElementById('f-tags').value.split(',').map(t=>t.trim()).filter(Boolean),
+  };
+  const sku = document.getElementById('v-sku').value.trim();
+  if (sku) {
+    body.variants = [{
+      sku, color: document.getElementById('v-color').value||'default',
+      size: document.getElementById('v-size').value||'one-size',
+      price: parseFloat(document.getElementById('v-price').value)||body.basePrice,
+      stock: parseInt(document.getElementById('v-stock').value)||0,
+    }];
+  }
+  if (!body.name || isNaN(body.basePrice)) { toast('Fill required fields','err'); return; }
+  try {
+    const url = editId ? `${API}/${editId}` : API;
+    const res = await fetch(url, { method: editId?'PUT':'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error((await res.json()).error);
+    closeModal();
+    toast(editId?'✅ Product updated':'✅ Product added','ok');
+    load();
+  } catch(e) { toast('❌ '+e.message,'err'); }
+}
+
+async function delProduct(id) {
+  if (!confirm('Delete this product?')) return;
+  try {
+    await fetch(`${API}/${id}`, {method:'DELETE'});
+    toast('🗑 Deleted','ok');
+    load();
+  } catch(e) { toast('❌ Error','err'); }
+}
+
+function toast(msg, type='ok') {
+  const w = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  w.appendChild(el);
+  setTimeout(()=>el.remove(), 3000);
+}
+
+document.getElementById('overlay').addEventListener('click', e => {
+  if (e.target===document.getElementById('overlay')) closeModal();
+});
+
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
